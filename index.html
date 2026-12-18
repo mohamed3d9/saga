@@ -45,6 +45,19 @@
       filter: blur(0.6px);
     }
 
+    .bg-date {
+      position: absolute;
+      bottom: -60px;
+      opacity: 0;
+      font-weight: 700;
+      color: rgba(248, 180, 196, 0.72);
+      text-shadow: 0 0 10px rgba(201, 91, 119, 0.45);
+      letter-spacing: 0.5px;
+      direction: ltr;
+      white-space: nowrap;
+      animation: floatUp linear infinite;
+    }
+
     @keyframes floatUp {
       0% {
         transform: translateY(0) scale(0.8) rotate(0deg);
@@ -445,7 +458,6 @@
     <div id="audioStatus" class="audio-status"></div>
 
     <div class="buttons">
-      <button id="playBtn" class="btn-primary">اسمعيني يا سجى 🎙️</button>
       <button id="nextBtn" class="btn-secondary">التالي</button>
     </div>
 
@@ -468,7 +480,6 @@
   </div>
 
   <!-- ملفات الصوت (لازم تكون بنفس الأسماء دي في نفس المجلد) -->
-  <audio id="voiceAudio" src="voice.mp3" preload="auto" playsinline></audio>
   <audio id="songAudio" src="song.mp3" preload="auto" playsinline loop></audio>
 
   <script>
@@ -670,20 +681,22 @@
 
     function startBackgroundSong() {
       try {
-        songAudio.pause();
         songAudio.muted = false;
         songAudio.volume = 1.0;
-        songAudio.currentTime = 0;
-        const playPromise = songAudio.play();
-        if (playPromise && typeof playPromise.catch === "function") {
-          playPromise.catch(() => {
-            audioStatus.textContent = "تعذر تشغيل الأغنية تلقائياً — اضغط على الزر لتشغيلها.";
-          });
+        songAudio.loop = true;
+        if (songAudio.paused) {
+          songAudio.play().catch(() => {});
         }
-      } catch (_) {
-        audioStatus.textContent = "تعذر تشغيل الأغنية تلقائياً — اضغط على الزر لتشغيلها.";
-      }
+      } catch (_) {}
     }
+
+    // محاولة تشغيل الأغنية تلقائياً فور تحميل الصفحة وعند أي لمسة احتياطياً
+    window.addEventListener("load", () => {
+      startBackgroundSong();
+    });
+    document.addEventListener("pointerdown", () => {
+      if (songAudio.paused) startBackgroundSong();
+    }, { once: false });
 
     function checkPassword() {
       if (introRunning) return;
@@ -732,14 +745,10 @@
     let currentIndex = 0;
     const messageEl = document.getElementById("message");
     const nextBtn = document.getElementById("nextBtn");
-    const playBtn = document.getElementById("playBtn");
     const audioStatus = document.getElementById("audioStatus");
     const dotsContainer = document.getElementById("dots");
 
-    const voiceAudio = document.getElementById("voiceAudio");
     const songAudio = document.getElementById("songAudio");
-
-    let stage = "idle"; // idle -> voice -> song
 
     // إنشاء نقاط التقدم
     messages.forEach((_, idx) => {
@@ -767,57 +776,7 @@
       }, 250);
     });
 
-    // تشغيل التسجيل الصوتي أولاً ثم الأغنية تلقائياً
-    playBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
 
-      if (stage === "idle") {
-        stage = "voice";
-        songAudio.pause();
-        audioStatus.textContent = "جاري تشغيل تسجيلي الصوتي...";
-        playBtn.textContent = "إيقاف مؤقت";
-        voiceAudio.muted = false;
-        voiceAudio.volume = 1.0;
-        voiceAudio.play().catch(() => {
-          audioStatus.textContent = "تأكد من وجود ملف voice.mp3 بجانب index.html";
-          stage = "idle";
-          playBtn.textContent = "اسمعيني يا سجى 🎙️";
-          songAudio.muted = false;
-          songAudio.volume = 1.0;
-          songAudio.play().catch(() => {});
-        });
-      } else if (stage === "voice") {
-        if (voiceAudio.paused) {
-          voiceAudio.play();
-          playBtn.textContent = "إيقاف مؤقت";
-          audioStatus.textContent = "جاري تشغيل تسجيلي الصوتي...";
-        } else {
-          voiceAudio.pause();
-          playBtn.textContent = "متابعة الصوت";
-          audioStatus.textContent = "تم إيقاف الصوت مؤقتاً";
-        }
-      } else if (stage === "song") {
-        if (songAudio.paused) {
-          songAudio.play();
-          playBtn.textContent = "إيقاف الأغنية";
-          audioStatus.textContent = "";
-        } else {
-          songAudio.pause();
-          playBtn.textContent = "تشغيل الأغنية";
-          audioStatus.textContent = "";
-        }
-      }
-    });
-
-    // أول ما يخلص تسجيل صوتك، تشتغل الأغنية بهدوء بدون أي نص إضافي
-    voiceAudio.addEventListener("ended", () => {
-      stage = "song";
-      audioStatus.textContent = "";
-      playBtn.textContent = "إيقاف الأغنية";
-      songAudio.play().catch(() => {
-        audioStatus.textContent = "تأكد من وجود ملف song.mp3 بجانب index.html";
-      });
-    });
 
     // إرسال الرسالة مباشرة إلى تليجرام محمد
     const TELEGRAM_USERNAME = "moooo7dy";
@@ -914,9 +873,10 @@
       });
     });
 
-    // توليد قلوب الخلفية المتطايرة (قلوب مكسورة ومضمدة)
+    // توليد قلوب الخلفية المتطايرة (قلوب مكسورة ومضمدة) مع التواريخ الأربعة
     const bgHearts = document.getElementById("bg-hearts");
     const heartSymbols = ["💔", "❤️‍🩹"];
+    const floatingDates = ["7/3", "21/11", "25/1", "9/1"];
 
     for (let i = 0; i < 26; i++) {
       const heart = document.createElement("div");
@@ -927,6 +887,17 @@
       heart.style.animationDuration = (9 + Math.random() * 10) + "s";
       heart.style.animationDelay = (-Math.random() * 15) + "s";
       bgHearts.appendChild(heart);
+    }
+
+    for (let i = 0; i < 12; i++) {
+      const dateEl = document.createElement("div");
+      dateEl.className = "bg-date";
+      dateEl.textContent = floatingDates[i % floatingDates.length];
+      dateEl.style.left = (4 + Math.random() * 88) + "vw";
+      dateEl.style.fontSize = (15 + Math.random() * 8) + "px";
+      dateEl.style.animationDuration = (11 + Math.random() * 9) + "s";
+      dateEl.style.animationDelay = (-Math.random() * 16) + "s";
+      bgHearts.appendChild(dateEl);
     }
 
     // إطلاق قلوب مكسورة ومضمدة عند أي لمسة على الشاشة
