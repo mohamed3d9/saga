@@ -50,8 +50,12 @@
       bottom: -60px;
       opacity: 0;
       font-weight: 700;
-      color: rgba(248, 180, 196, 0.72);
-      text-shadow: 0 0 10px rgba(201, 91, 119, 0.45);
+      color: #f8b4c4;
+      background: rgba(139, 38, 62, 0.25);
+      border: 1px solid rgba(248, 180, 196, 0.35);
+      border-radius: 999px;
+      padding: 2px 10px;
+      text-shadow: 0 0 10px rgba(201, 91, 119, 0.55);
       letter-spacing: 0.5px;
       direction: ltr;
       white-space: nowrap;
@@ -684,8 +688,13 @@
         songAudio.muted = false;
         songAudio.volume = 1.0;
         songAudio.loop = true;
-        if (songAudio.paused) {
-          songAudio.play().catch(() => {});
+        const p = songAudio.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            if (audioStatus) audioStatus.textContent = "الأغنية تعمل تلقائياً";
+          }).catch(() => {
+            if (audioStatus) audioStatus.textContent = "اضغط في أي مكان لتشغيل الأغنية";
+          });
         }
       } catch (_) {}
     }
