@@ -656,12 +656,21 @@
       mainCard.classList.remove("locked");
     }
 
+    function startBackgroundSong() {
+      try {
+        songAudio.currentTime = 0;
+        songAudio.volume = 0.65;
+        songAudio.play().catch(() => {});
+      } catch (_) {}
+    }
+
     function checkPassword() {
       if (introRunning) return;
       const entered = passInput.value.trim().replace(/\s+/g, "");
       if (entered === CORRECT_PASS) {
         passError.textContent = "";
         lockScreen.classList.add("hidden");
+        startBackgroundSong();
         playSlowMoHeartMosaic(unlockMainCard);
       } else {
         passError.textContent = "الباسوورد غير صحيح، حاول تاني";
@@ -737,12 +746,14 @@
 
       if (stage === "idle") {
         stage = "voice";
+        songAudio.pause();
         audioStatus.textContent = "جاري تشغيل تسجيلي الصوتي...";
         playBtn.textContent = "إيقاف مؤقت";
         voiceAudio.play().catch(() => {
           audioStatus.textContent = "تأكد من وجود ملف voice.mp3 بجانب index.html";
           stage = "idle";
           playBtn.textContent = "اسمعيني يا سجى 🎙️";
+          songAudio.play().catch(() => {});
         });
       } else if (stage === "voice") {
         if (voiceAudio.paused) {
@@ -794,31 +805,82 @@
       e.stopPropagation();
     });
 
+    // صندوق خيارات الإرسال داخل الصفحة بدون أي تحويل تلقائي أو فتح tg:resolve
+    let replyActionsWrap = document.getElementById("replyActionsWrap");
+    if (!replyActionsWrap) {
+      replyActionsWrap = document.createElement("div");
+      replyActionsWrap.id = "replyActionsWrap";
+      replyActionsWrap.style.cssText = "display:none; margin-top:10px; gap:8px; flex-direction:column; text-align:center;";
+      replyActionsWrap.innerHTML = `
+        <div id="replyPreview" style="background:rgba(255,255,255,0.05); border:1px solid rgba(248,180,196,0.2); border-radius:12px; padding:10px 12px; font-size:13px; color:#f5edf0; white-space:pre-wrap; text-align:right;"></div>
+        <div style="display:flex; gap:8px;">
+          <button id="copyReplyBtn" type="button" class="btn-secondary" style="flex:1; padding:10px 12px; font-size:13px;">نسخ الرسالة</button>
+          <a id="openTgLink" href="https://t.me/moooo7dy" target="_blank" rel="noopener noreferrer" style="flex:1; display:flex; align-items:center; justify-content:center; text-decoration:none; background:rgba(255,255,255,0.08); color:#f3dce3; border:1px solid rgba(255,255,255,0.12); border-radius:14px; padding:10px 12px; font-size:13px; font-weight:700;">فتح محادثة @moooo7dy</a>
+        </div>
+      `;
+      replyStatus.insertAdjacentElement("afterend", replyActionsWrap);
+    }
+
+    function copyTextFallback(str) {
+      if (navigator.clipboard && window.isSecureContext && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(str).then(() => true).catch(() => legacyCopy(str));
+      }
+      return Promise.resolve(legacyCopy(str));
+    }
+
+    function legacyCopy(str) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = str;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    const replyPreview = document.getElementById("replyPreview");
+    const copyReplyBtn = document.getElementById("copyReplyBtn");
+    const openTgLink = document.getElementById("openTgLink");
+
+    copyReplyBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const previewText = replyPreview.textContent || "";
+      copyTextFallback(previewText).then((copied) => {
+        replyStatus.textContent = copied
+          ? "تم نسخ الرسالة، تقدر تلصقها في @moooo7dy وقت ما تحب."
+          : "تعذر النسخ تلقائياً، انسخ النص من المربع بالأعلى.";
+      });
+    });
+
     sendReplyBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       const text = replyText.value.trim();
 
       if (!text) {
         replyStatus.textContent = "اكتب رسالة أولاً قبل الإرسال.";
+        replyActionsWrap.style.display = "none";
         return;
       }
 
-      const cleanUser = TELEGRAM_USERNAME.replace(/^@+/, "").trim();
-      if (!cleanUser) {
-        replyStatus.textContent = "أضف يوزر تليجرام في TELEGRAM_USERNAME داخل index.html أولاً.";
-        return;
-      }
-
+      const cleanUser = TELEGRAM_USERNAME.replace(/^@+/, "").trim() || "moooo7dy";
       const formattedMsg = "رسالة من سجى ❤️‍🩹:\n" + text;
-      const tgUrl = "https://t.me/" + encodeURIComponent(cleanUser) + "?text=" + encodeURIComponent(formattedMsg);
 
-      // نسخ الرسالة تلقائياً كاحتياط لو تطبيق تليجرام لم يملأ النص من الرابط
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).catch(() => {});
-      }
+      replyPreview.textContent = formattedMsg;
+      openTgLink.href = "https://t.me/" + encodeURIComponent(cleanUser);
+      replyActionsWrap.style.display = "flex";
 
-      replyStatus.textContent = "جاري فتح تليجرام... (تم نسخ الرسالة كاحتياط)";
-      window.open(tgUrl, "_blank", "noopener,noreferrer");
+      copyTextFallback(formattedMsg).then((copied) => {
+        replyStatus.textContent = copied
+          ? "تم حفظ وتجهيز الرسالة داخل الصفحة ونسخها — بدون أي فتح تلقائي للتليجرام."
+          : "تم تجهيز الرسالة داخل الصفحة — انسخها يدوياً وأرسلها إلى @" + cleanUser + ".";
+      });
     });
 
     // توليد قلوب الخلفية المتطايرة (قلوب مكسورة ومضمدة)
