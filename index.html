@@ -468,8 +468,8 @@
   </div>
 
   <!-- ملفات الصوت (لازم تكون بنفس الأسماء دي في نفس المجلد) -->
-  <audio id="voiceAudio" src="voice.mp3" preload="auto"></audio>
-  <audio id="songAudio" src="song.mp3" preload="auto" loop></audio>
+  <audio id="voiceAudio" src="voice.mp3" preload="auto" playsinline></audio>
+  <audio id="songAudio" src="song.mp3" preload="auto" playsinline loop></audio>
 
   <script>
     // التحقق من الباسوورد
@@ -656,12 +656,33 @@
       mainCard.classList.remove("locked");
     }
 
+    let songUnlockedByUser = false;
+
+    function unlockAudioElements() {
+      if (songUnlockedByUser) return;
+      songUnlockedByUser = true;
+      try {
+        songAudio.muted = false;
+        songAudio.volume = 1.0;
+        songAudio.load();
+      } catch (_) {}
+    }
+
     function startBackgroundSong() {
       try {
+        songAudio.pause();
+        songAudio.muted = false;
+        songAudio.volume = 1.0;
         songAudio.currentTime = 0;
-        songAudio.volume = 0.65;
-        songAudio.play().catch(() => {});
-      } catch (_) {}
+        const playPromise = songAudio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {
+            audioStatus.textContent = "تعذر تشغيل الأغنية تلقائياً — اضغط على الزر لتشغيلها.";
+          });
+        }
+      } catch (_) {
+        audioStatus.textContent = "تعذر تشغيل الأغنية تلقائياً — اضغط على الزر لتشغيلها.";
+      }
     }
 
     function checkPassword() {
@@ -677,14 +698,20 @@
       }
     }
 
+    unlockBtn.addEventListener("pointerdown", () => {
+      unlockAudioElements();
+    });
+
     unlockBtn.addEventListener("click", (e) => {
       e.stopPropagation();
+      unlockAudioElements();
       checkPassword();
     });
 
     passInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
+        unlockAudioElements();
         checkPassword();
       }
     });
@@ -749,10 +776,14 @@
         songAudio.pause();
         audioStatus.textContent = "جاري تشغيل تسجيلي الصوتي...";
         playBtn.textContent = "إيقاف مؤقت";
+        voiceAudio.muted = false;
+        voiceAudio.volume = 1.0;
         voiceAudio.play().catch(() => {
           audioStatus.textContent = "تأكد من وجود ملف voice.mp3 بجانب index.html";
           stage = "idle";
           playBtn.textContent = "اسمعيني يا سجى 🎙️";
+          songAudio.muted = false;
+          songAudio.volume = 1.0;
           songAudio.play().catch(() => {});
         });
       } else if (stage === "voice") {
